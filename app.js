@@ -1,0 +1,216 @@
+const machineRail = document.querySelector('.rail-machine');
+const documentRail = document.querySelector('.rail-doc');
+const analysisRail = document.querySelector('.rail-analysis');
+
+const ocrProgress = document.createElement('p');
+ocrProgress.textContent = '';
+
+const ocrConfidence = document.createElement('div');
+ocrConfidence.textContent = '';
+
+const ocrText = document.createElement('textarea');
+ocrText.style.width = '100%';
+ocrText.style.height = 'calc(100vh - 140px)';
+ocrText.style.boxSizing = 'border-box';
+ocrText.style.resize = 'none';
+ocrText.style.background = '#fff';
+ocrText.style.color = '#000';
+ocrText.style.padding = '10px';
+ocrText.style.marginTop = '10px';
+ocrText.placeholder = 'Texte OCR';
+
+const downloadButton = document.createElement('button');
+downloadButton.type = 'button';
+downloadButton.textContent = 'Télécharger le texte (.txt)';
+downloadButton.style.width = '100%';
+downloadButton.style.marginTop = '10px';
+downloadButton.style.padding = '8px';
+downloadButton.disabled = true;
+analysisRail.append(ocrProgress, ocrConfidence, ocrText, downloadButton);
+
+let currentPdfName = '';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+let worker;
+
+async function initTesseract() {
+  worker = await Tesseract.createWorker('fra');
+  await worker.setParameters({ tessedit_pageseg_mode: '3' });
+}
+
+const workerReady = initTesseract();
+
+const fileInput = document.createElement('input');
+fileInput.type = 'file';
+fileInput.accept = '.pdf,application/pdf';
+fileInput.hidden = true;
+
+const selectButton = document.createElement('button');
+selectButton.type = 'button';
+selectButton.textContent = 'Choisir un PDF';
+
+const dropZone = document.createElement('div');
+dropZone.textContent = 'Glisser-déposer un PDF ici';
+
+const fileName = document.createElement('p');
+fileName.textContent = 'Aucun PDF sélectionné';
+
+const controlsStyle = {
+  width: '100%',
+  boxSizing: 'border-box',
+  marginTop: '10px'
+};
+
+Object.assign(selectButton.style, controlsStyle, {
+  padding: '10px',
+  cursor: 'pointer'
+});
+
+Object.assign(dropZone.style, controlsStyle, {
+  minHeight: '90px',
+  padding: '15px',
+  border: '2px dashed #888',
+  borderRadius: '4px',
+  textAlign: 'center',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center'
+});
+
+Object.assign(fileName.style, {
+  width: '100%',
+  marginTop: '10px',
+  overflowWrap: 'anywhere'
+});
+
+function isPdf(file) {
+  return file && (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'));
+}
+
+async function renderPdf(file) {
+  if (!isPdf(file)) {
+    fileName.textContent = 'Veuillez sélectionner un fichier PDF.';
+    ocrProgress.textContent = 'Erreur : le fichier sélectionné n’est pas un PDF.';
+    ocrText.value = '';
+    ocrConfidence.textContent = '';
+    downloadButton.disabled = true;
+    documentRail.querySelectorAll('canvas').forEach(canvas => canvas.remove());
+    return;
+  }
+
+  fileName.textContent = file.name;
+  currentPdfName = file.name;
+
+  documentRail.querySelectorAll('canvas').forEach(canvas => canvas.remove());
+  ocrText.value = '';
+  downloadButton.disabled = true;
+  ocrProgress.textContent = '';
+  ocrConfidence.textContent = '';
+
+  let pdf;
+  try {
+    const fileData = await file.arrayBuffer();
+    pdf = await pdfjsLib.getDocument({ data: fileData }).promise;
+  } catch (error) {
+    console.error(error);
+    fileName.textContent = `${file.name} — PDF illisible`;
+    ocrProgress.textContent = 'Erreur : impossible de lire ce PDF.';
+    ocrText.value = '';
+    ocrConfidence.textContent = '';
+    downloadButton.disabled = true;
+    documentRail.querySelectorAll('canvas').forEach(canvas => canvas.remove());
+    return;
+  }
+
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+    try {
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      canvas.style.display = 'block';
+      canvas.style.margin = '0 auto 15px';
+      canvas.style.maxWidth = '100%';
+      documentRail.appendChild(canvas);
+
+      await page.render({
+        canvasContext: context,
+        viewport: viewport
+      }).promise;
+    } catch (error) {
+      console.error(error);
+      ocrProgress.textContent = 'Erreur : impossible de lire ce PDF.';
+      fileName.textContent = `${file.name} — PDF illisible`;
+      return;
+    }
+  }
+
+  await runOcr();
+}
+
+async function runOcr() {
+  await workerReady;
+  const canvases = documentRail.querySelectorAll('canvas');
+  const pageCount = canvases.length;
+
+  for (let index = 0; index < canvases.length; index++) {
+    ocrProgress.textContent = `Page ${index + 1} sur ${pageCount}`;
+    const result = await worker.recognize(canvases[index]);
+    const confidence = result.data.confidence;
+    ocrConfidence.append(document.createTextNode(
+      `Page ${index + 1} : confiance ${confidence.toFixed(1)}%`
+    ));
+
+    if (index > 0) {
+      ocrText.value += '\n\n';
+    }
+    ocrText.value += result.data.text;
+
+    if (index < canvases.length - 1) {
+      ocrConfidence.appendChild(document.createElement('br'));
+    }
+  }
+
+  ocrProgress.textContent = `OCR terminé — Page ${pageCount} sur ${pageCount}`;
+  downloadButton.disabled = pageCount === 0;
+}
+
+downloadButton.addEventListener('click', () => {
+  const blob = new Blob([ocrText.value], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const baseName = currentPdfName.replace(/\.pdf$/i, '') || 'texte-ocr';
+
+  link.href = url;
+  link.download = `${baseName}.txt`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+});
+
+selectButton.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => renderPdf(fileInput.files[0]));
+
+['dragenter', 'dragover'].forEach(eventName => {
+  dropZone.addEventListener(eventName, event => {
+    event.preventDefault();
+    dropZone.style.borderColor = '#0f0';
+  });
+});
+
+['dragleave', 'drop'].forEach(eventName => {
+  dropZone.addEventListener(eventName, event => {
+    event.preventDefault();
+    dropZone.style.borderColor = '#888';
+  });
+});
+
+dropZone.addEventListener('drop', event => {
+  renderPdf(event.dataTransfer.files[0]);
+});
+
+machineRail.append(selectButton, fileInput, dropZone, fileName);
