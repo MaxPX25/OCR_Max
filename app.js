@@ -218,7 +218,7 @@ async function renderPdf(file) {
   let pdf;
   try {
     const fileData = await file.arrayBuffer();
-    pdf = await pdfjsLib.getDocument({ data: fileData }).promise;
+    pdf = await pdfjsLib.getDocument({ data: fileData, isEvalSupported: false }).promise;
   } catch (error) {
     console.error(error);
     fileName.textContent = `${file.name} — PDF illisible`;
@@ -311,7 +311,7 @@ async function runOcr(pdf) {
 
 async function recognizeCanvas(canvas) {
   await workerReady;
-  return worker.recognize(canvas);
+  return Pretraitement.reconnaitre(worker, canvas);
 }
 
 downloadButton.addEventListener('click', () => {

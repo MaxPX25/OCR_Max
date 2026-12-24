@@ -1,72 +1,300 @@
-* { margin: 0; padding: 0; }
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 
-body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background: #1a1a2a;
-  color: #e0e0e0;
-  display: flex;
-  height: 100vh;
-  overflow: hidden;
+:root {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --panel: #111c2d;
+  --panel-soft: #172438;
+  --line: rgba(165, 190, 220, .14);
+  --text: #edf4ff;
+  --muted: #91a2ba;
+  --accent: #61a8ff;
+  --accent-strong: #347fe0;
+  --success: #42c99a;
+  --shadow: 0 18px 50px rgba(0, 0, 0, .22);
 }
 
-.rail-machine {
-  width: 200px;
-  flex: 0 0 200px;
-  background: #2d2d2d;
-  padding: 15px;
-  box-sizing: border-box;
+* { box-sizing: border-box; }
+
+html, body { min-height: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  color: var(--text);
+  background:
+    radial-gradient(900px 500px at 50% -180px, rgba(62, 126, 202, .20), transparent 70%),
+    var(--bg);
+  font-family: 'DM Sans', 'Segoe UI', sans-serif;
+}
+
+.app-header {
+  min-height: 82px;
+  padding: 15px 28px;
+  display: flex;
   align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(13, 22, 36, .88);
+}
+
+.brand-mark {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: white;
+  font: 800 24px Manrope, sans-serif;
+  background: linear-gradient(145deg, #72bdff, #3978db);
+  box-shadow: 0 7px 22px rgba(54, 129, 224, .32);
+}
+
+.brand-copy h1 {
+  margin: 0;
+  font: 800 20px Manrope, sans-serif;
+  letter-spacing: -.5px;
+}
+
+.brand-copy p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.header-tag {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: #b7c7dc;
+  font-size: 12px;
+}
+
+.header-tag span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 10px rgba(66, 201, 154, .7);
+}
+
+.workspace {
+  width: 100%;
+  max-width: 1800px;
+  min-height: 0;
+  flex: 1;
+  margin: 0 auto;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(245px, 290px) minmax(360px, 1fr) minmax(320px, .92fr);
+  gap: 16px;
+}
+
+.rail-machine, .rail-doc, .rail-analysis {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(22, 36, 56, .98), rgba(16, 28, 44, .98));
+  box-shadow: var(--shadow);
+  overflow: auto;
+}
+
+.rail-machine, .rail-analysis {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .rail-doc {
-  flex: 1 1 0;
-  min-width: 0;
-  background: #fff;
-  color: #000;
-  margin: 0 15px;
-  overflow: auto;
-  border: 1px solid #444;
-  padding: 15px;
+  background: #f3f6fb;
+  color: #172338;
+  border-color: rgba(255,255,255,.55);
+}
+
+h2 {
+  margin: 0 0 20px;
+  color: inherit;
+  font: 700 15px Manrope, sans-serif;
+  letter-spacing: -.15px;
+}
+
+.rail-machine h2, .rail-analysis h2 {
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rail-doc h2 {
+  color: #34445c;
+  border-bottom: 1px solid #dce4ef;
+  padding-bottom: 15px;
+}
+
+.rail-machine button,
+.rail-analysis button {
+  min-height: 42px;
+  padding: 11px 14px !important;
+  border: 1px solid rgba(112, 174, 245, .3);
+  border-radius: 10px;
+  color: white;
+  background: linear-gradient(135deg, var(--accent-strong), #4a98ee);
+  font: 600 13px 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: transform .16s ease, filter .16s ease, box-shadow .16s ease;
+}
+
+.rail-machine button:hover,
+.rail-analysis button:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(52, 127, 224, .22);
+}
+
+.rail-machine button:disabled,
+.rail-analysis button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.rail-machine div {
+  color: #b9c9de;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.rail-machine p {
+  color: #c1cee0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rail-machine input { max-width: 100%; }
+
+/* Le sélecteur reste dans le script pour conserver son initialisation,
+   mais n'est pas affiché dans l'interface, comme demandé. */
+.rail-machine label { display: none !important; }
+
+.rail-doc canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 16px !important;
+  border-radius: 5px;
+  box-shadow: 0 5px 22px rgba(24, 42, 66, .16);
 }
 
 .rail-analysis {
-  flex: 1 1 0;
-  min-width: 0;
-  background: #2d2d2d;
-  padding: 15px;
+  color: #dce9f8;
+  font-family: 'DM Sans', sans-serif;
   font-size: 13px;
-  font-family: 'Courier New', monospace;
-  overflow: auto;
-  color: #0f0;
-  display: flex;
-  flex-direction: column;
 }
 
-.rail-doc canvas {
-  max-width: 100%;
-  height: auto;
+.rail-analysis p {
+  margin: 0 0 10px;
+  color: #a9bdd5;
+  line-height: 1.5;
+}
+
+.rail-analysis div {
+  color: #70d7b1;
+  line-height: 1.7;
+  font-size: 12px;
 }
 
 .rail-analysis textarea {
+  width: 100% !important;
+  min-height: 180px;
   flex: 1 1 auto !important;
-  min-height: 0;
-  height: auto !important;
+  resize: vertical !important;
+  margin-top: 12px !important;
+  padding: 14px !important;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  outline: none;
+  background: #0b1524 !important;
+  color: #e8f1fc !important;
+  font: 13px/1.65 'DM Sans', sans-serif;
 }
+
+.rail-analysis textarea:focus {
+  border-color: rgba(97, 168, 255, .65);
+  box-shadow: 0 0 0 3px rgba(97, 168, 255, .10);
+}
+
+.rail-analysis button { margin-top: 12px !important; }
 
 .status {
   position: fixed;
+  right: 24px;
   bottom: 20px;
-  right: 20px;
-  background: rgba(0,0,0,0.9);
-  color: #0f0;
-  padding: 8px 12px;
-  border-radius: 4px;
-  font-size: 12px;
   z-index: 100;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: #dff3eb;
+  background: #102b2b;
+  box-shadow: var(--shadow);
+  font-size: 12px;
 }
 
-h2 { color: #ff6b6b; margin-bottom: 10px; }
+.confidence { color: var(--success); font-weight: 700; }
 
-.confidence { font-weight: bold; color: #219650; }
+@media (max-width: 1050px) {
+  body { overflow: auto; }
+  .workspace {
+    grid-template-columns: minmax(220px, .75fr) minmax(0, 1.25fr);
+    min-height: auto;
+  }
+  .rail-analysis { grid-column: 1 / -1; min-height: 360px; }
+  .rail-doc { min-height: 520px; }
+}
+
+@media (max-width: 680px) {
+  .app-header { padding: 13px 16px; }
+  .header-tag { display: none; }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 12px;
+  }
+  .rail-machine, .rail-doc, .rail-analysis {
+    min-height: auto;
+    padding: 18px;
+    border-radius: 14px;
+  }
+  .rail-doc { min-height: 320px; }
+  .rail-analysis { min-height: 360px; }
+}
+
+/* Ajustements de finition : écran borné et zones internes défilantes */
+html, body { height: 100%; }
+body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.app-header { flex: 0 0 auto; min-height: 68px; }
+.workspace { height: calc(100vh - 68px); height: calc(100dvh - 68px); min-height: 0; overflow: hidden; }
+.rail-machine, .rail-doc, .rail-analysis { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.rail-machine { gap: 8px; }
+/* La zone de dépôt est créée dynamiquement par app.js : on la compacte sans toucher au script. */
+.rail-machine > div { min-height: 54px !important; padding: 10px !important; border-radius: 10px !important; font-size: 11px !important; }
+.rail-analysis { display: flex; flex-direction: column; }
+.rail-analysis textarea { flex: 1 1 0 !important; height: auto !important; min-height: 90px !important; resize: none !important; }
+.rail-analysis button { flex: 0 0 auto; }
+
+@media (max-width: 1050px) {
+  body { height: auto; min-height: 100vh; overflow: auto; }
+  .workspace { height: auto; overflow: visible; }
+}
+@media (max-width: 680px) {
+  .workspace { height: auto; overflow: visible; }
+}
