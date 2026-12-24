@@ -35,12 +35,38 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 let worker;
 
-async function initTesseract() {
-  worker = await Tesseract.createWorker('fra');
+async function initTesseract(language) {
+  worker = await Tesseract.createWorker(language);
   await worker.setParameters({ tessedit_pageseg_mode: '3' });
 }
 
-const workerReady = initTesseract();
+const languageLabel = document.createElement('label');
+languageLabel.textContent = 'Langue';
+
+const languageSelect = document.createElement('select');
+[
+  ['fra', 'Français'],
+  ['eng', 'Anglais'],
+  ['fra+eng', 'Les deux']
+].forEach(([value, text]) => {
+  const option = document.createElement('option');
+  option.value = value;
+  option.textContent = text;
+  languageSelect.appendChild(option);
+});
+
+languageLabel.style.width = '100%';
+languageLabel.style.marginTop = '10px';
+languageSelect.style.width = '100%';
+languageLabel.appendChild(languageSelect);
+
+let workerReady = initTesseract(languageSelect.value);
+
+languageSelect.addEventListener('change', async () => {
+  await workerReady;
+  await worker.terminate();
+  workerReady = initTesseract(languageSelect.value);
+});
 
 const fileInput = document.createElement('input');
 fileInput.type = 'file';
@@ -127,7 +153,7 @@ async function renderPdf(file) {
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
     try {
       const page = await pdf.getPage(pageNumber);
-      const viewport = page.getViewport({ scale: 2 });
+      const viewport = page.getViewport({ scale: 3 });
       const canvas = document.createElement('canvas');
       const context = canvas.getContext('2d');
 
@@ -150,26 +176,49 @@ async function renderPdf(file) {
     }
   }
 
-  await runOcr();
+  await runOcr(pdf);
 }
 
-async function runOcr() {
+async function runOcr(pdf) {
   await workerReady;
   const canvases = documentRail.querySelectorAll('canvas');
   const pageCount = canvases.length;
 
   for (let index = 0; index < canvases.length; index++) {
     ocrProgress.textContent = `Page ${index + 1} sur ${pageCount}`;
-    const result = await worker.recognize(canvases[index]);
-    const confidence = result.data.confidence;
-    ocrConfidence.append(document.createTextNode(
-      `Page ${index + 1} : confiance ${confidence.toFixed(1)}%`
-    ));
+    const page = await pdf.getPage(index + 1);
+    const textContent = await page.getTextContent();
+    let pageText = '';
+
+    for (const item of textContent.items) {
+      if (typeof item.str !== 'string') continue;
+      pageText += item.str;
+      if (item.hasEOL) {
+        pageText += '\n';
+      } else {
+        pageText += ' ';
+      }
+    }
+
+    pageText = pageText.trim();
+
+    if (pageText) {
+      ocrConfidence.append(document.createTextNode(
+        `Page ${index + 1} : texte PDF`
+      ));
+    } else {
+      const result = await worker.recognize(canvases[index]);
+      const confidence = result.data.confidence;
+      pageText = result.data.text;
+      ocrConfidence.append(document.createTextNode(
+        `Page ${index + 1} : confiance ${confidence.toFixed(1)}%`
+      ));
+    }
 
     if (index > 0) {
       ocrText.value += '\n\n';
     }
-    ocrText.value += result.data.text;
+    ocrText.value += pageText;
 
     if (index < canvases.length - 1) {
       ocrConfidence.appendChild(document.createElement('br'));
@@ -213,4 +262,4 @@ dropZone.addEventListener('drop', event => {
   renderPdf(event.dataTransfer.files[0]);
 });
 
-machineRail.append(selectButton, fileInput, dropZone, fileName);
+machineRail.append(selectButton, fileInput, dropZone, fileName, languageLabel);
