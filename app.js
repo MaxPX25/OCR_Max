@@ -70,18 +70,18 @@ languageSelect.addEventListener('change', async () => {
 
 const fileInput = document.createElement('input');
 fileInput.type = 'file';
-fileInput.accept = '.pdf,application/pdf';
+fileInput.accept = '.pdf,.png,.jpg,.jpeg,.webp,.bmp,application/pdf,image/png,image/jpeg,image/webp,image/bmp';
 fileInput.hidden = true;
 
 const selectButton = document.createElement('button');
 selectButton.type = 'button';
-selectButton.textContent = 'Choisir un PDF';
+selectButton.textContent = 'Choisir un fichier';
 
 const dropZone = document.createElement('div');
-dropZone.textContent = 'Glisser-déposer un PDF ici';
+dropZone.textContent = 'Glisser-déposer un PDF ou une image ici';
 
 const fileName = document.createElement('p');
-fileName.textContent = 'Aucun PDF sélectionné';
+fileName.textContent = 'Aucun fichier sélectionné';
 
 const controlsStyle = {
   width: '100%',
@@ -115,10 +115,90 @@ function isPdf(file) {
   return file && (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'));
 }
 
+function isAcceptedImage(file) {
+  return file && (
+    ['image/png', 'image/jpeg', 'image/webp', 'image/bmp'].includes(file.type) ||
+    /\.(png|jpe?g|webp|bmp)$/i.test(file.name)
+  );
+}
+
+function processFile(file) {
+  if (isPdf(file)) {
+    renderPdf(file);
+  } else if (isAcceptedImage(file)) {
+    renderImage(file);
+  } else {
+    fileName.textContent = 'Veuillez sélectionner un PDF, PNG, JPG/JPEG, WEBP ou BMP.';
+    ocrProgress.textContent = 'Erreur : format non accepté.';
+    ocrText.value = '';
+    ocrConfidence.textContent = '';
+    downloadButton.disabled = true;
+  }
+}
+
+async function renderImage(file) {
+  fileName.textContent = file.name;
+  currentPdfName = file.name;
+
+  documentRail.querySelectorAll('canvas').forEach(canvas => canvas.remove());
+  ocrText.value = '';
+  downloadButton.disabled = true;
+  ocrProgress.textContent = '';
+  ocrConfidence.textContent = '';
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    const scale = bitmap.width < 1500 ? 2000 / bitmap.width : 1;
+
+    canvas.width = bitmap.width < 1500 ? 2000 : bitmap.width;
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.style.display = 'block';
+    canvas.style.margin = '0 auto 15px';
+    canvas.style.maxWidth = '100%';
+    documentRail.appendChild(canvas);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+
+    await runImageOcr();
+  } catch (error) {
+    console.error(error);
+    fileName.textContent = `${file.name} — image illisible`;
+    ocrProgress.textContent = 'Erreur : impossible de lire cette image.';
+  }
+}
+
+async function runImageOcr() {
+  await workerReady;
+  const canvases = documentRail.querySelectorAll('canvas');
+  const pageCount = canvases.length;
+
+  ocrText.value = '';
+  ocrConfidence.textContent = '';
+
+  for (let index = 0; index < canvases.length; index++) {
+    ocrProgress.textContent = `Page ${index + 1} sur ${pageCount}`;
+    const result = await recognizeCanvas(canvases[index]);
+    ocrConfidence.append(document.createTextNode(
+      `Page ${index + 1} : confiance ${result.data.confidence.toFixed(1)}%`
+    ));
+    ocrText.value += result.data.text;
+
+    if (index < canvases.length - 1) {
+      ocrConfidence.appendChild(document.createElement('br'));
+      ocrText.value += '\n\n';
+    }
+  }
+
+  ocrProgress.textContent = `OCR terminé — Page ${pageCount} sur ${pageCount}`;
+  downloadButton.disabled = pageCount === 0;
+}
+
 async function renderPdf(file) {
   if (!isPdf(file)) {
-    fileName.textContent = 'Veuillez sélectionner un fichier PDF.';
-    ocrProgress.textContent = 'Erreur : le fichier sélectionné n’est pas un PDF.';
+    fileName.textContent = 'Veuillez sélectionner un PDF, PNG, JPG/JPEG, WEBP ou BMP.';
+    ocrProgress.textContent = 'Erreur : format non accepté.';
     ocrText.value = '';
     ocrConfidence.textContent = '';
     downloadButton.disabled = true;
@@ -207,7 +287,7 @@ async function runOcr(pdf) {
         `Page ${index + 1} : texte PDF`
       ));
     } else {
-      const result = await worker.recognize(canvases[index]);
+      const result = await recognizeCanvas(canvases[index]);
       const confidence = result.data.confidence;
       pageText = result.data.text;
       ocrConfidence.append(document.createTextNode(
@@ -229,11 +309,16 @@ async function runOcr(pdf) {
   downloadButton.disabled = pageCount === 0;
 }
 
+async function recognizeCanvas(canvas) {
+  await workerReady;
+  return worker.recognize(canvas);
+}
+
 downloadButton.addEventListener('click', () => {
   const blob = new Blob([ocrText.value], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  const baseName = currentPdfName.replace(/\.pdf$/i, '') || 'texte-ocr';
+  const baseName = currentPdfName.replace(/\.(pdf|png|jpe?g|webp|bmp)$/i, '') || 'texte-ocr';
 
   link.href = url;
   link.download = `${baseName}.txt`;
@@ -242,7 +327,7 @@ downloadButton.addEventListener('click', () => {
 });
 
 selectButton.addEventListener('click', () => fileInput.click());
-fileInput.addEventListener('change', () => renderPdf(fileInput.files[0]));
+fileInput.addEventListener('change', () => processFile(fileInput.files[0]));
 
 ['dragenter', 'dragover'].forEach(eventName => {
   dropZone.addEventListener(eventName, event => {
@@ -259,7 +344,7 @@ fileInput.addEventListener('change', () => renderPdf(fileInput.files[0]));
 });
 
 dropZone.addEventListener('drop', event => {
-  renderPdf(event.dataTransfer.files[0]);
+  processFile(event.dataTransfer.files[0]);
 });
 
 machineRail.append(selectButton, fileInput, dropZone, fileName, languageLabel);
